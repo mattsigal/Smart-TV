@@ -1259,7 +1259,12 @@ export default function Player(props) {
   function onNextUp(id) {
     if (my.airCard) closeAirDate()
     else if (id === 'play') playNextNow()
-    else {
+    else if (id === 'exit') {
+      if (my.closing) return
+      my.popups.dismissNextUp()
+      setNextUp(false)
+      exit(true)
+    } else {
       my.popups.dismissNextUp()
       setNextUp(false)
     }
@@ -2838,8 +2843,9 @@ export default function Player(props) {
     await my.liveStop
   }
   async function playAdjacent(item, step, finished) {
-    if (!item) return
+    if (!item || my.closing) return
     await stopSession(finished)
+    if (my.closing || gone) return
     if (my.list.length > 1) my.listPos += step
     my.cues = null
     s.cue = ''
@@ -2864,8 +2870,10 @@ export default function Player(props) {
   }
   // Play Next pressed by hand answers the Still Watching question, so the count starts over.
   function playNextNow() {
+    if (my.closing) return
     my.consecutive = 0
     my.popups.dismissNextUp()
+    setNextUp(false)
     playAdjacent(my.next, 1, true)
   }
   async function playPrevious() {
@@ -2874,6 +2882,7 @@ export default function Player(props) {
   // The automatic path. A long enough run of these asks whether anyone is still watching. Cinema Mode's
   // trailers aren't counted. finished marks the item watched, as moving on from the credits does.
   async function autoAdvance(finished) {
+    if (my.closing) return
     my.popups.dismissNextUp()
     setNextUp(false)
     if (!s.preroll) {
@@ -2907,6 +2916,7 @@ export default function Player(props) {
     else playPrevious()
   }
   async function onEnded() {
+    if (my.closing) return
     if (s.isLive) {
       my.recovery.recover('ended')
       return
@@ -2923,8 +2933,7 @@ export default function Player(props) {
       await autoAdvance(false)
       return
     }
-    await stopSession()
-    router.back()
+    await exit()
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
   // broken trailer is skipped, and anything else tries the server's transcode, then hls.js with H.264, before

@@ -6,7 +6,7 @@ import { hex } from '../../color.js'
 import { rgba, theme } from '../../theme.js'
 import * as settings from '../../../state/settings.js'
 import { lineCount, textWidth } from './look.js'
-import { accentButtonFocus, formatRemaining, panelFill, panelShadow } from './overlayLook.js'
+import { accentButtonFocus, formatRemaining, nextUpActionLayout, panelFill, panelShadow } from './overlayLook.js'
 import { PILL_H } from './animePills.js'
 
 const COVER = { resizeMode: { type: 'cover' } }
@@ -16,13 +16,14 @@ const EMPTY_MARK = { a: 0, x: 0, y: 0, w: 1, label: ' ', text: '#ffffff', fill: 
 // and `countdown` the seconds left, or null. The ring sits in the Play Next button and the timer
 // under the title, as the Media Segment Countdown setting picks. With airs (the air date card) it
 // says when the next episode airs and has only its close button. It sits right 35, bottom 174,
-// holds the remote while it's up and calls onNextUp('play' | 'hide') on its holder. Back hides it,
+// holds the remote while it's up and calls onNextUp('play' | 'exit' | 'hide') on its holder. Back hides it,
 // and every other key but Stop stops here. `show` draws it.
 export default function NextUpCard(props) {
   const [cur, setCur] = createSignal(0)
   const [active, setActive] = createSignal(false)
   const upNext = $L('Up Next')
   const playLabel = $L('Play Next')
+  const exitLabel = $L('Exit')
   const bold = uiFont('bold')
   const regular = uiFont()
   const fill = panelFill()
@@ -73,7 +74,9 @@ export default function NextUpCard(props) {
     const actionsY = y + 20
     y = actionsY + (c.airs ? 64 : 66)
     const h = y + 26
-    const playW = textWidth(playLabel, 22, 'bold') + 93
+    const playTextWidth = textWidth(playLabel, 22, 'bold')
+    const exitTextWidth = textWidth(exitLabel, 22, 'bold')
+    const actions = nextUpActionLayout({ w, minimal, airs: !!c.airs, playTextWidth, exitTextWidth })
     return {
       x: 1885 - w,
       y: 906 - h,
@@ -102,11 +105,13 @@ export default function NextUpCard(props) {
       timerY,
       actionsY,
       play: c.airs ? 0 : 1,
-      playW,
+      playW: actions.playW,
       ring: ring ? 1 : 0,
       progress: ring ? props.countdown / c.timeout : 0,
-      dismissX: c.airs ? w - 90 : 26 + playW + 16,
+      dismissX: actions.dismissX,
       dismissY: c.airs ? actionsY : actionsY + 1,
+      dismissW: actions.dismissW,
+      airButton: c.airs ? 1 : 0,
     }
   })
   const playFocused = () => active() && cur() === 0
@@ -149,14 +154,14 @@ export default function NextUpCard(props) {
         setCur(1)
         return true
       }}
-      onEnter={() => say(cur() === 0 ? 'play' : 'hide')}
+      onEnter={() => say(cur() === 0 ? 'play' : airs() ? 'hide' : 'exit')}
       onBack={() => say('hide')}
       // The air date card keeps Stop too, and closing it leaves the player either way.
       onStop={() => (airs() ? say('hide') : false)}
       onKeyPress={(e, mapped) => mapped !== 'Stop'}
     >
       <view width={look().w} height={look().h} borderRadius={corner} color="#00000000" shadow={shadow} />
-      <view width={look().w} height={look().h} borderRadius={corner} color={fill} border={t.cardBorder.w ? { width: t.cardBorder.w, color: hex(t.cardBorder.color) } : undefined} />
+      <view width={look().w} height={look().h} borderRadius={corner} color={fill} />
       <view width={look().w} height={look().thumbH} alpha={look().thumb}>
         <view width={look().w} height={look().thumbH} borderRadius={[corner, corner, 0, 0]} color="#00000066" />
         <view width={look().w} height={look().thumbH} borderRadius={[corner, corner, 0, 0]} src={look().image} textureOptions={COVER} />
@@ -210,15 +215,19 @@ export default function NextUpCard(props) {
           <CountdownRing size={32} stroke={4} progress={look().progress} track={rgba(t.onAccent, 0.24)} value={t.onAccent} />
           <view x={7.5} y={7.5} width={17} height={17} src="icons/play_arrow.webp" color={t.onAccent} />
         </view>
-        <text fontFamily={bold} fontSize={22} x={69} y={21} lineHeight={26} color={t.onAccent}>
+        <text fontFamily={bold} fontSize={22} x={69} y={21} lineHeight={26} maxWidth={Math.max(1, look().playW - 85)} maxLines={1} color={t.onAccent}>
           {playLabel}
         </text>
       </view>
-      <view x={look().dismissX} y={look().dismissY} width={64} height={64} onPointerOver={() => setCur(1)} onPointerClick={() => props.show && say('hide')}>
-        <view width={64} height={64} borderRadius={17} color={t.os(0.08)} border={{ width: 1, color: hex(t.chipBorder.color) }} alpha={dismissFocused() ? 0 : 1} />
-        <view width={64} height={64} borderRadius={17} color={t.accentA(0.24)} border={{ width: 1, color: hex(t.focus) }} alpha={dismissFocused() ? 1 : 0} />
-        <view x={17.5} y={17.5} width={29} height={29} src="icons/close.webp" color={t.onSurface} />
+      <view x={look().dismissX} y={look().dismissY} width={look().dismissW} height={64} onPointerOver={() => setCur(1)} onPointerClick={() => props.show && say(airs() ? 'hide' : 'exit')}>
+        <view width={look().dismissW} height={64} borderRadius={17} color={t.os(0.08)} border={{ width: 1, color: hex(t.chipBorder.color) }} alpha={dismissFocused() ? 0 : 1} />
+        <view width={look().dismissW} height={64} borderRadius={17} color={t.accentA(0.24)} border={{ width: 1, color: hex(t.focus) }} alpha={dismissFocused() ? 1 : 0} />
+        <view x={17.5} y={17.5} width={29} height={29} src="icons/close.webp" color={t.onSurface} alpha={look().airButton} />
+        <text fontFamily={bold} fontSize={22} x={12} y={19} lineHeight={26} maxWidth={Math.max(1, look().dismissW - 24)} maxLines={1} contain="width" textAlign="center" color={t.onSurface} alpha={1 - look().airButton}>
+          {exitLabel}
+        </text>
       </view>
+      <view width={look().w} height={look().h} borderRadius={corner} color="#00000000" border={t.cardBorder.w ? { width: t.cardBorder.w, color: hex(t.cardBorder.color) } : undefined} alpha={t.cardBorder.w ? 1 : 0} />
     </view>
   )
 }

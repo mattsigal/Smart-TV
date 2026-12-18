@@ -21,3 +21,15 @@ export const accentButtonFocus = (t = theme()) =>
 
 // box-shadow: 0 6px 29px, at 0.45 on the skip prompt and the Next Up card and 0.5 on Still Watching.
 export const panelShadow = (alpha) => glowShadow({ color: alpha === 0.5 ? '#00000080' : '#00000073', x: 0, y: 6, blur: 29, spread: 0 }).shadow
+
+// Action row geometry for NextUpCard: air-date cards keep a 64px close icon at the right edge;
+// episode cards pair Play Next with an Exit button bounded so long translations never overflow.
+export const nextUpActionLayout = ({ w, minimal, airs, playTextWidth, exitTextWidth }) => {
+  if (airs) return { playW: 1, dismissX: w - 90, dismissW: 64 }
+  const contentW = w - 52
+  const gap = 16
+  const maxExitW = minimal ? 150 : 170
+  const dismissW = Math.min(maxExitW, Math.max(64, Math.ceil(exitTextWidth) + 40))
+  const playW = Math.min(Math.ceil(playTextWidth) + 93, contentW - dismissW - gap)
+  return { playW, dismissX: 26 + playW + gap, dismissW }
+}
